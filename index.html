@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>터진 영상 레이더</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* 레이아웃: 문장 입력 → 해석된 조건 한 줄 → 결과 표. 배수만 형광펜으로 강조한다. */
+:root {
+  --paper: #f3f5f8;
+  --surface: #ffffff;
+  --ink: #131820;
+  --muted: #5a6472;
+  --line: #dde2e9;
+  --accent: #2742d8;
+  --accent-ink: #ffffff;
+  --mark: #ffe04a;
+  --mark-ink: #2b2400;
+  --warn: #b3261e;
+  --warn-bg: #fdecea;
+  --font: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0e1117; --surface: #171b23; --ink: #e8ebf0; --muted: #98a2b1; --line: #2a313d;
+    --accent: #93a4ff; --accent-ink: #0b1030; --mark: #f0cd2c; --mark-ink: #221c00;
+    --warn: #ff9488; --warn-bg: #3a1b18;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0e1117; --surface: #171b23; --ink: #e8ebf0; --muted: #98a2b1; --line: #2a313d;
+  --accent: #93a4ff; --accent-ink: #0b1030; --mark: #f0cd2c; --mark-ink: #221c00;
+  --warn: #ff9488; --warn-bg: #3a1b18;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font-family: var(--font); font-size: 15px; line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.wrap { max-width: 1080px; margin: 0 auto; padding: 20px 16px 64px; display: flex; flex-direction: column; gap: 20px; }
+
+/* 머리 */
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.brand { font-size: 20px; font-weight: 800; letter-spacing: -0.03em; margin: 0; margin-right: auto; }
+.brand .ver { font-size: 12px; font-weight: 600; letter-spacing: 0; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: 3px; }
+.brand span { background: linear-gradient(transparent 58%, var(--mark) 58%); padding: 0 2px; }
+.tabs { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 4px; }
+.tabs a { padding: 6px 16px; border-radius: 7px; text-decoration: none; color: var(--muted); font-weight: 600; }
+.tabs a[aria-current="page"] { background: var(--ink); color: var(--paper); }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 7px 12px; font-weight: 600; }
+.btn:hover { border-color: var(--muted); }
+a.btn { display: inline-block; text-decoration: none; color: inherit; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.small { padding: 4px 9px; font-size: 13px; }
+.btn[disabled] { opacity: .5; cursor: default; }
+
+/* 입력 */
+.ask { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.ask label.main { font-weight: 700; }
+.askrow { display: flex; gap: 10px; align-items: stretch; }
+.askrow textarea { flex: 1; min-width: 0; resize: vertical; min-height: 56px; border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--paper); font-size: 16px; line-height: 1.45; }
+.askrow textarea:focus { border-color: var(--accent); outline: none; }
+.askrow .btn { min-width: 84px; font-size: 16px; }
+.examples { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
+.examples button { border: 1px dashed var(--line); background: transparent; border-radius: 999px; padding: 3px 10px; color: var(--muted); font-size: 13px; }
+.examples button:hover { color: var(--ink); border-color: var(--muted); }
+
+.conds { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; border-top: 1px solid var(--line); padding-top: 12px; }
+.conds .head { font-size: 13px; color: var(--muted); font-weight: 600; width: 100%; }
+.cond { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.cond > span { color: var(--muted); }
+.cond input, .cond select { border: 1px solid var(--line); background: var(--paper); border-radius: 7px; padding: 4px 6px; }
+.cond input[type="number"] { width: 62px; }
+.cond input[type="text"] { width: 120px; }
+.cond.flash input, .cond.flash select { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
+
+/* 안내 */
+.notice { border-radius: 10px; padding: 10px 14px; font-size: 14px; border: 1px solid var(--line); background: var(--surface); display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.notice.sample { border-color: var(--mark); background: color-mix(in srgb, var(--mark) 18%, var(--surface)); }
+.notice.error { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.funnel { color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.funnel b { color: var(--ink); }
+.funnel .spacer { margin-left: auto; }
+
+/* 결과 표 */
+.tablebox { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tr:last-child td { border-bottom: 0; }
+td.rank { font-weight: 800; font-size: 18px; color: var(--muted); width: 36px; text-align: center; }
+tr:nth-child(-n+3) td.rank { color: var(--ink); }
+td.thumbcell { width: 176px; }
+.thumb { display: block; width: 160px; aspect-ratio: 16 / 9; border-radius: 8px; object-fit: cover; background: var(--line); }
+.thumb.fake { display: grid; place-items: center; font-size: 12px; font-weight: 700; letter-spacing: .08em; color: #fff;
+  background: linear-gradient(135deg, hsl(var(--h) 55% 46%), hsl(calc(var(--h) + 40) 60% 32%)); }
+.title { font-weight: 700; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.title a { color: inherit; text-decoration: none; }
+.title a:hover { text-decoration: underline; }
+.meta { color: var(--muted); font-size: 13px; margin-top: 3px; overflow-wrap: anywhere; }
+.why { color: var(--muted); font-size: 12px; margin-top: 2px; }
+td.ratio { white-space: nowrap; }
+.x { display: inline-block; background: var(--mark); color: var(--mark-ink); font-weight: 800; font-size: 19px; letter-spacing: -0.02em; padding: 1px 8px; border-radius: 4px; }
+td.views { white-space: nowrap; font-size: 14px; }
+td.views small { display: block; color: var(--muted); font-size: 12px; }
+td.acts { white-space: nowrap; }
+td.acts .btn { margin: 2px 0; }
+.tag { display: inline-block; font-size: 11px; font-weight: 700; border: 1px solid var(--line); color: var(--muted); border-radius: 4px; padding: 0 5px; margin-right: 4px; vertical-align: 1px; }
+.empty { padding: 36px 16px; text-align: center; color: var(--muted); }
+.excluded { display: flex; flex-direction: column; gap: 10px; }
+.excluded summary { cursor: pointer; font-weight: 600; color: var(--muted); padding: 4px 0; }
+.excluded summary:hover { color: var(--ink); }
+.excluded[open] summary { margin-bottom: 8px; }
+.excluded .foot { margin: 0 0 10px; }
+.foot { color: var(--muted); font-size: 13px; max-width: 70ch; }
+
+@media (max-width: 720px) {
+  thead { display: none; }
+  table, tbody { display: block; }
+  tr { display: grid; grid-template-columns: 28px 112px 1fr; gap: 6px 10px; padding: 12px; border-bottom: 1px solid var(--line); align-items: start; }
+  tr:last-child { border-bottom: 0; }
+  td { display: block; padding: 0; border: 0; }
+  td.rank { width: auto; font-size: 16px; }
+  td.thumbcell { width: auto; }
+  .thumb { width: 112px; }
+  td.ratio, td.views, td.acts { grid-column: 2 / -1; }
+  td.ratio { display: flex; align-items: center; gap: 8px; }
+  td.views small { display: inline; margin-left: 6px; }
+  .askrow { flex-direction: column; }
+}
+
+/* 설정 */
+dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); padding: 0; width: min(560px, calc(100vw - 32px)); }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+.dlg { padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+.dlg h2 { margin: 0; font-size: 18px; letter-spacing: -0.02em; }
+.dlg h3 { margin: 0 0 6px; font-size: 14px; }
+.dlg p { margin: 0; color: var(--muted); font-size: 13px; }
+.dlg .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.dlg .row input { flex: 1; min-width: 180px; border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 7px 10px; }
+.dlg ol { margin: 6px 0 0; padding-left: 20px; color: var(--muted); font-size: 13px; }
+.chlist { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow-y: auto; }
+.chlist li { display: flex; justify-content: space-between; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px 5px 10px; font-size: 14px; }
+.msg { font-size: 13px; min-height: 1.3em; }
+.msg.ok { color: var(--accent); } .msg.bad { color: var(--warn); }
+
+.insta { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 24px; max-width: 70ch; }
+.insta h2 { margin: 0 0 8px; font-size: 18px; }
+.insta p, .insta li { color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) { .cond input, .cond select { transition: box-shadow .2s, border-color .2s; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1 class="brand"><span>터진 영상</span> 레이더 <small class="ver">버전 4</small></h1>
+    <nav class="tabs" aria-label="플랫폼">
+      <a href="#youtube" id="tab-youtube">유튜브</a>
+      <a href="#instagram" id="tab-instagram">인스타그램</a>
+    </nav>
+    <button class="btn" id="open-settings" type="button">설정</button>
+  </header>
+
+  <main id="view-youtube" style="display:flex;flex-direction:column;gap:20px">
+    <form class="ask" id="ask">
+      <label class="main" for="q">어떤 영상을 찾을까요?</label>
+      <div class="askrow">
+        <textarea id="q" rows="2" placeholder="예: 검색어 &quot;내신&quot; 관련 영상 중 3일 이내 업로드, 평소보다 3배 이상, 쇼츠 빼고"></textarea>
+        <button class="btn primary" id="go" type="submit">찾기</button>
+      </div>
+      <div class="examples">
+        <span>바로 써보기</span>
+        <button type="button" data-ex="1일 이내 업로드, 채널 평소보다 10배 이상 터진 중고등 타겟 영상">1일 · 10배 · 중고등</button>
+        <button type="button" data-ex="최근 3일 동안 5배 이상 터진 중고등 타겟 쇼츠">3일 · 5배 · 쇼츠</button>
+        <button type="button" data-ex="검색어 &quot;내신&quot; 관련 영상 중 3일 이내 업로드, 3배 이상, 쇼츠 빼고">내신 · 3일 · 3배 · 쇼츠 빼고</button>
+      </div>
+      <div class="conds" aria-label="이렇게 이해했어요">
+        <div class="head">이렇게 이해했어요. 틀리면 직접 고치세요.</div>
+        <div class="cond" data-c="keyword"><span>검색어</span>
+          <input type="text" id="c-keyword" placeholder="없음" aria-label="검색어"></div>
+        <div class="cond" data-c="titleOnly"><span>검색어 위치</span>
+          <select id="c-kwpos"><option value="any">어디든</option><option value="title">제목만</option></select></div>
+        <div class="cond" data-c="edu"><span>분야</span>
+          <select id="c-edu"><option value="edu">교육만</option><option value="all">전체</option></select></div>
+        <div class="cond" data-c="period"><span>업로드</span>
+          <input type="number" id="c-period-n" min="1" max="720" value="1" aria-label="기간 숫자">
+          <select id="c-period-u" aria-label="기간 단위"><option value="h">시간</option><option value="d" selected>일</option></select><span>이내</span></div>
+        <div class="cond" data-c="ratio"><span>평소의</span>
+          <input type="number" id="c-ratio" min="1" max="1000" step="0.5" value="10" aria-label="배수"><span>배 이상</span></div>
+        <div class="cond" data-c="target"><span>타겟</span>
+          <select id="c-target"><option value="teen">중고등</option><option value="kid">초등</option><option value="univ">대학생</option><option value="worker">직장인</option><option value="all">전체</option></select></div>
+        <div class="cond" data-c="length"><span>길이</span>
+          <select id="c-length"><option value="any">전체</option><option value="short">3분 이하(쇼츠)</option><option value="long">3분 초과</option></select></div>
+        <div class="cond" data-c="minViews"><span>조회수</span>
+          <select id="c-minviews"><option value="0">제한 없음</option><option value="1000" selected>1천 이상</option><option value="10000">1만 이상</option><option value="100000">10만 이상</option><option value="1000000">100만 이상</option></select></div>
+        <div class="cond" data-c="limit"><span>최대</span>
+          <input type="number" id="c-limit" min="1" max="10" value="10" aria-label="개수"><span>개</span></div>
+      </div>
+    </form>
+
+    <div class="notice sample" id="sample-note" hidden>
+      <span><b>지금은 예시 데이터입니다.</b> 채널과 영상은 지어낸 것이고, API 키를 넣으면 실제 유튜브 결과로 바뀝니다.</span>
+      <button class="btn small" type="button" id="note-settings">API 키 넣기</button>
+    </div>
+    <div class="notice" id="stale" hidden>조건을 바꿨습니다. 아래 결과는 이전 조건 그대로이니 찾기를 눌러 다시 검색하세요.</div>
+    <div class="notice error" id="error" hidden></div>
+
+    <div class="funnel" id="funnel" aria-live="polite"></div>
+
+    <div class="tablebox">
+      <table id="list">
+        <thead><tr><th>순위</th><th>썸네일</th><th>제목 · 채널</th><th>평소 대비</th><th>조회수</th><th>링크</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="empty" id="empty" hidden></div>
+    </div>
+
+    <div class="notice" id="more" hidden>
+      <span id="more-text"></span>
+      <button class="btn small primary" type="button" id="more-btn">더 넓게 찾기</button>
+    </div>
+
+    <details class="excluded" id="excluded" hidden>
+      <summary id="excluded-sum"></summary>
+      <p class="foot">배수 조건은 넘겼지만 검색어 위치, 교육 콘텐츠, 타겟 조건에서 빠진 영상입니다. 교육·타겟 판별이 틀려서 빠진 채널이면 채널 저장을 누르세요. 바로 위 표로 올라가고, 다음 검색부터 항상 포함됩니다.</p>
+      <div class="tablebox"><table><tbody id="excluded-rows"></tbody></table></div>
+    </details>
+
+    <p class="foot">평소 조회수는 그 채널이 기간 이전에 올린 최근 영상(최대 20개)의 중간값입니다. 갓 올라온 영상을 며칠씩 쌓인 영상과 비교하므로 배수는 보수적으로 나옵니다. 교육 콘텐츠는 유튜브 교육 카테고리이거나 채널 최근 영상 제목의 30% 이상이 공부·입시 주제일 때로 봅니다. 타겟은 채널의 최근 영상 제목과 소개글의 단어로 추정하며, 저장한 채널은 항상 통과시킵니다.</p>
+  </main>
+
+  <main id="view-instagram" hidden>
+    <section class="insta">
+      <h2>인스타그램 버전은 준비 중입니다</h2>
+      <p>인스타그램은 유튜브처럼 전체에서 검색하는 길이 없어서, 지켜볼 계정을 등록해 두고 그 계정의 평소 반응보다 크게 터진 게시물을 찾는 방식으로 만들 예정입니다.</p>
+      <ul>
+        <li>준비물: 인스타그램 비즈니스(또는 크리에이터) 계정, Meta 개발자 앱</li>
+        <li>기준: 조회수 대신 좋아요·댓글 수가 될 가능성이 높습니다</li>
+      </ul>
+    </section>
+  </main>
+</div>
+
+<dialog id="settings" aria-labelledby="set-title">
+  <div class="dlg">
+    <h2 id="set-title">설정</h2>
+    <section>
+      <h3>YouTube API 키</h3>
+      <p>키는 이 브라우저에만 저장되고 유튜브 API 호출에만 쓰입니다.</p>
+      <div class="row" style="margin-top:8px">
+        <input type="password" id="api-key" autocomplete="off" placeholder="AIza로 시작하는 키" aria-label="YouTube API 키">
+        <button class="btn primary" type="button" id="save-key">저장하고 확인</button>
+        <button class="btn" type="button" id="clear-key">지우기</button>
+      </div>
+      <div class="msg" id="key-msg"></div>
+      <ol>
+        <li>console.cloud.google.com에서 새 프로젝트를 만듭니다.</li>
+        <li>API 및 서비스 → 라이브러리 → YouTube Data API v3 → 사용</li>
+        <li>사용자 인증 정보 → 사용자 인증 정보 만들기 → API 키</li>
+      </ol>
+      <p style="margin-top:8px" id="quota-line"></p>
+    </section>
+    <section>
+      <h3>저장한 채널</h3>
+      <p>여기 있는 채널은 검색할 때마다 새 영상을 확인하고, 항상 타겟 채널로 인정합니다. 결과 표의 채널 저장 버튼으로도 추가됩니다.</p>
+      <div class="row" style="margin-top:8px">
+        <input type="text" id="ch-input" placeholder="채널 주소, @핸들 또는 채널 ID" aria-label="추가할 채널">
+        <button class="btn" type="button" id="ch-add">추가</button>
+      </div>
+      <div class="msg" id="ch-msg"></div>
+      <ul class="chlist" id="ch-list"></ul>
+    </section>
+    <div class="row" style="justify-content:flex-end"><button class="btn" type="button" id="close-settings">닫기</button></div>
+  </div>
+</dialog>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+/* ---------- 저장소 (이 브라우저 전용) ---------- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('radar.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('radar.' + k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem('radar.' + k); } catch {} },
+};
+let apiKey = store.get('key', '');
+let saved = store.get('channels', []);          // [{id, title}]
+let lastOut = null, lastCond = null, lastShown = [];
+
+/* ---------- 타겟별 검색어와 판별 단어 ---------- */
+const TARGETS = {
+  teen: { label: '중고등',
+    queries: ['중학생|고등학생|고딩|중딩', '고1|고2|고3|중1|중2|중3', '시험기간|내신|수능|모의고사|수행평가', '공부법|입시|수학|영어|국어'],
+    words: ['중학생', '고등학생', '중딩', '고딩', '중1', '중2', '중3', '고1', '고2', '고3', '학생', '학교', '급식', '교복', '시험', '내신', '수능', '모의고사', '모고', '수행평가', '학원', '야자', '자습', '개학', '방학', '수학여행', '체육대회', '생기부', '입시', '공부', '스터디', '담임', '쌤', '반장', '기말', '중간고사', '교실'] },
+  kid: { label: '초등',
+    queries: ['초등학생|초딩|어린이', '키즈|장난감|슬라임'],
+    words: ['초등', '초딩', '어린이', '키즈', '장난감', '슬라임', '동요', '유치원', '저학년', '고학년', '문방구', '방학숙제'] },
+  univ: { label: '대학생',
+    queries: ['대학생|새내기|캠퍼스', '개강|종강|자취|수강신청'],
+    words: ['대학생', '대학', '새내기', '캠퍼스', '개강', '종강', '학점', '과제', '자취', '동아리', '엠티', '취준', '편입', '수강신청', '과잠', '휴학'] },
+  worker: { label: '직장인',
+    queries: ['직장인|회사원|신입사원', '출근|퇴근|이직|연봉'],
+    words: ['직장인', '회사원', '출근', '퇴근', '회사', '이직', '연봉', '월급', '야근', '사회초년생', '재테크', '퇴사', '신입사원', '연말정산'] },
+  all: { label: '전체', queries: [null], words: [] },
+};
+// 교육 콘텐츠 판별: 유튜브 교육 카테고리(27)이거나, 채널 최근 영상 제목에 아래 단어가 많을 때
+const EDU_WORDS = ['공부', '내신', '수능', '모의고사', '모고', '시험', '수학', '영어', '국어', '과학', '한국사', '입시', '정시', '수시', '학종', '생기부', '세특', '수행평가', '강의', '문제풀이', '기출', '개념', '인강', '학원', '과외', '선행', '등급', '성적', '암기', '노트정리', '스터디', '대입', '고입', '특목고', '자사고', '학습', '교육', '문법', '독해', '교과서', '중간고사', '기말고사', '재수', 'n수', '플래너', '의대', '서울대'];
+const CATEGORY = { 1: '영화/애니메이션', 2: '자동차', 10: '음악', 15: '동물', 17: '스포츠', 19: '여행', 20: '게임', 22: '인물/블로그', 23: '코미디', 24: '엔터테인먼트', 25: '뉴스/정치', 26: '노하우/스타일', 27: '교육', 28: '과학기술', 29: '비영리/사회운동' };
+const MAX_CHANNELS = 100;    // 한 번 훑을 때 평소 조회수를 새로 계산할 채널 수
+const SHORT_MAX = 180;       // 쇼츠 길이 상한(초)
+
+/* ---------- 문장 → 조건 ---------- */
+function parseQuery(text) {
+  const t = text.replace(/\s+/g, ' ');
+  const out = {};
+  let m;
+  if ((m = t.match(/(\d+)\s*시간/))) out.hours = +m[1];
+  else if ((m = t.match(/(\d+)\s*(?:개월|달)/))) out.hours = +m[1] * 720;
+  else if ((m = t.match(/(\d+)\s*주/))) out.hours = +m[1] * 168;
+  else if ((m = t.match(/(\d+)\s*일/))) out.hours = +m[1] * 24;
+  else if (/일주일|한\s*주|이번\s*주/.test(t)) out.hours = 168;
+  else if (/한\s*달/.test(t)) out.hours = 720;
+  else if (/사흘/.test(t)) out.hours = 72;
+  else if (/이틀/.test(t)) out.hours = 48;
+  else if (/하루|오늘|당일/.test(t)) out.hours = 24;
+  if (out.hours) out.hours = Math.min(Math.max(out.hours, 1), 720);
+
+  if ((m = t.match(/(\d+(?:\.\d+)?)\s*배/))) out.ratio = +m[1];
+  else if (/두\s*배/.test(t)) out.ratio = 2;
+  else if (/세\s*배/.test(t)) out.ratio = 3;
+  else if (/열\s*배/.test(t)) out.ratio = 10;
+
+  if (/중고등|중고생|중학|고등|중딩|고딩|청소년|10대|십대/.test(t)) out.target = 'teen';
+  else if (/초등|초딩|어린이|키즈/.test(t)) out.target = 'kid';
+  else if (/대학|20대|새내기/.test(t)) out.target = 'univ';
+  else if (/직장인|회사원|사회초년생/.test(t)) out.target = 'worker';
+  else if (/타겟\s*(?:상관|무관)|모든\s*채널|전체\s*채널/.test(t)) out.target = 'all';
+
+  // 길이: "쇼츠 빼고"처럼 빼 달라는 말이면 반대쪽으로 읽는다.
+  const SH = '(?:쇼츠|숏츠|숏폼|쇼트|shorts)', LG = '(?:롱폼|긴\\s*영상|일반\\s*영상)';
+  const NOT = '\\s*(?:는|은|를|을)?\\s*(?:빼|제외|말고|없이|아닌|안\\s*나오|걸러)';
+  if (new RegExp(SH + NOT, 'i').test(t)) out.length = 'long';
+  else if (new RegExp(LG + NOT).test(t)) out.length = 'short';
+  else if (new RegExp(SH, 'i').test(t)) out.length = 'short';
+  else if (new RegExp(LG).test(t)) out.length = 'long';
+
+  // 검색어: 따옴표 안의 말, "검색어 OO", "OO 관련"
+  const quoted = [...t.matchAll(/["'“”‘’「『]([^"'“”‘’」』]{1,30})["'“”‘’」』]/g)].map(x => x[1].trim()).filter(Boolean);
+  const STOP = /^(?:중고등|중고생|중학생|고등학생|초등학생|대학생|직장인|청소년|교육|교육용|채널|타겟|영상|컨텐츠|콘텐츠|유튜브|조회수|이와|그와)$/;
+  let kw = '';
+  if (quoted.length) kw = quoted.join('|');
+  else if ((m = t.match(/(?:검색어|키워드)\s*(?::\s*|(?:는|은|가|로|를)\s+)?([^\s,./]+)/))) kw = m[1];
+  else if ((m = t.match(/([^\s,./]+)\s*(?:관련(?:된|한)?|에\s*대한|에\s*관한)(?=\s|$)/))) kw = m[1];
+  if (kw && !STOP.test(kw)) out.keyword = kw;
+  if (/제목에\s*(?:만\s*)?(?:있|들어|포함|나오)|제목만|제목\s*기준/.test(t)) out.titleOnly = true;
+
+  if (/교육\S*\s*(?:아닌|외|말고)\S*\s*(?:것도|도)|분야\s*(?:상관|무관)|모든\s*분야/.test(t)) out.edu = false;
+
+  if ((m = t.match(/조회\s*수?\s*(\d+(?:\.\d+)?)\s*(천|만|억)?/))) {
+    const n = +m[1] * ({ '천': 1e3, '만': 1e4, '억': 1e8 }[m[2]] || 1);
+    out.minViews = [1e6, 1e5, 1e4, 1e3].find(v => n >= v) || 0;
+  }
+  if ((m = t.match(/(\d+)\s*개(?!월)/))) out.limit = Math.min(Math.max(+m[1], 1), 10);
+  return out;
+}
+
+const DEFAULTS = { keyword: '', titleOnly: false, edu: true, hours: 24, ratio: 10, target: 'teen', length: 'any', minViews: 1000, limit: 10 };
+// 문장에 없는 조건은 기본값으로 되돌리고, 문장에서 읽어낸 조건만 강조한다.
+function applySentence(text) {
+  if (!text.trim()) return;
+  const parsed = parseQuery(text);
+  applyParsed({ ...DEFAULTS, ...parsed });
+  document.querySelectorAll('.cond').forEach(el => el.classList.toggle('flash', el.dataset.c === 'period' ? 'hours' in parsed : el.dataset.c in parsed));
+}
+function applyParsed(p) {
+  const touched = [];
+  if (p.hours) {
+    if (p.hours % 24 === 0) { $('c-period-n').value = p.hours / 24; $('c-period-u').value = 'd'; }
+    else { $('c-period-n').value = p.hours; $('c-period-u').value = 'h'; }
+    touched.push('period');
+  }
+  if (p.keyword != null) { $('c-keyword').value = p.keyword; touched.push('keyword'); }
+  if (p.titleOnly != null) { $('c-kwpos').value = p.titleOnly ? 'title' : 'any'; touched.push('titleOnly'); }
+  if (p.edu != null) { $('c-edu').value = p.edu ? 'edu' : 'all'; touched.push('edu'); }
+  if (p.ratio) { $('c-ratio').value = p.ratio; touched.push('ratio'); }
+  if (p.target) { $('c-target').value = p.target; touched.push('target'); }
+  if (p.length) { $('c-length').value = p.length; touched.push('length'); }
+  if (p.minViews != null) { $('c-minviews').value = String(p.minViews); touched.push('minViews'); }
+  if (p.limit) { $('c-limit').value = p.limit; touched.push('limit'); }
+  document.querySelectorAll('.cond').forEach(el => el.classList.toggle('flash', touched.includes(el.dataset.c)));
+}
+
+function readCond() {
+  const n = Math.max(1, +$('c-period-n').value || 1);
+  const hours = Math.min($('c-period-u').value === 'd' ? n * 24 : n, 720);
+  return {
+    keyword: $('c-keyword').value.trim(),
+    titleOnly: $('c-kwpos').value === 'title',
+    edu: $('c-edu').value === 'edu',
+    hours,
+    ratio: Math.max(1, +$('c-ratio').value || 10),
+    target: $('c-target').value,
+    length: $('c-length').value,
+    minViews: +$('c-minviews').value || 0,
+    limit: Math.min(Math.max(1, Math.round(+$('c-limit').value) || 10), 10),
+  };
+}
+function writeCond(c) {
+  applyParsed(c);
+  document.querySelectorAll('.cond').forEach(el => el.classList.remove('flash'));
+}
+
+/* ---------- 표시용 숫자 ---------- */
+function fmtViews(n) {
+  if (n >= 1e8) return (n / 1e8).toFixed(1).replace(/\.0$/, '') + '억';
+  if (n >= 1e6) return Math.round(n / 1e4).toLocaleString('ko-KR') + '만';
+  if (n >= 1e4) return (n / 1e4).toFixed(1).replace(/\.0$/, '') + '만';
+  return Math.round(n).toLocaleString('ko-KR');
+}
+const fmtRatio = r => '×' + (r >= 100 ? Math.round(r).toLocaleString('ko-KR') : r.toFixed(1));
+function fmtAgo(d) {
+  const h = (Date.now() - d.getTime()) / 3600e3;
+  if (h < 1) return Math.max(1, Math.round(h * 60)) + '분 전';
+  if (h < 48) return Math.round(h) + '시간 전';
+  return Math.round(h / 24) + '일 전';
+}
+const fmtPeriod = h => (h % 24 === 0 ? h / 24 + '일' : h + '시간');
+const isShort = v => v.dur != null && v.dur <= SHORT_MAX;
+const lengthOk = (v, len) => len === 'any' || (len === 'short' ? isShort(v) : !isShort(v));
+function median(a) { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+function parseDur(iso) {
+  const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(iso || '');
+  return m ? (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0) : null;
+}
+
+// 검색어가 영상의 어디에 들어 있는지: 제목 → 설명란 → 태그 순으로 확인한다.
+const KW_LABEL = { title: '제목', desc: '설명란', tags: '태그', none: '제목·설명란·태그에 없음 (유튜브 검색이 고른 영상)' };
+function keywordWhere(v, keyword) {
+  const kws = (keyword || '').toLowerCase().split('|').map(k => k.trim()).filter(Boolean);
+  if (!kws.length) return '';
+  const has = s => { const l = (s || '').toLowerCase(); return kws.some(k => l.includes(k)); };
+  return has(v.title) ? 'title' : has(v.desc) ? 'desc' : (v.tags || []).some(has) ? 'tags' : 'none';
+}
+
+/* ---------- 예시 데이터 (API 키가 없을 때) ---------- */
+// [제목, 채널, 몇 시간 전, 조회수, 채널 평소 조회수, 타겟, 길이(초), 교육 콘텐츠 여부]
+const SAMPLES = [
+  ['고2 기말 D-3, 하루 14시간 공부 브이로그', '서윤의 공부기록', 5, 412000, 9800, 'teen', 742, 1],
+  ['내신 수학 서술형, 감점 안 당하는 답안 쓰는 법', '수학하는 고2', 9, 264000, 7100, 'teen', 655, 1],
+  ['급식실에서 절대 하면 안 되는 행동', '급식왕 민재', 9, 1280000, 41000, 'teen', 38, 0],
+  ['수행평가 발표 망했을 때 대처법 #고딩', '고딩일기', 3, 356000, 12500, 'teen', 52, 1],
+  ['중3이 알려주는 고등학교 입학 전 꼭 할 공부', '예비고1 다온', 14, 198000, 8100, 'teen', 611, 1],
+  ['담임쌤 몰래 준비한 종업식 이벤트', '2학년 7반', 20, 890000, 43000, 'teen', 58, 0],
+  ['내신 1등급의 시험기간 가방 속', '채원 스터디', 11, 143000, 7900, 'teen', 485, 1],
+  ['영어 내신 본문 암기, 3일 만에 끝내는 순서', '채원 스터디', 6, 131000, 7900, 'teen', 44, 1],
+  ['교복 입고 하루 살기 vs 사복 입고 하루 살기', '하교 후 채널', 7, 524000, 33000, 'teen', 903, 0],
+  ['모의고사 끝나고 다 같이 채점하는 교실', '고3 현실 기록', 22, 97000, 6400, 'teen', 45, 1],
+  ['고1 첫 중간고사 전에 알았으면 좋았을 5가지', '예비고1 다온', 4, 118000, 8100, 'teen', 528, 1],
+  ['학원 끝나고 편의점 꿀조합 5가지', '중딩 지호', 2, 76000, 5300, 'teen', 33, 0],
+  ['방학식 날 교실 분위기 #중학생', '오늘의 3반', 16, 231000, 17500, 'teen', 27, 0],
+  ['국어 문학 내신, 선생님이 문제 내는 포인트', '국어 읽는 시간', 17, 152000, 11800, 'teen', 702, 1],
+  ['야자 째고 걸렸을 때 변명 모음', '고딩 상황극', 18, 305000, 24800, 'teen', 61, 0],
+  ['수학 5등급에서 2등급까지, 겨울방학 계획표', '수학하는 고2', 13, 58000, 5100, 'teen', 688, 1],
+  ['중2 과학 시험 전날 이것만 외우세요', '과학 한 장 정리', 10, 84000, 7600, 'teen', 57, 1],
+  ['수능 수학 4점 문제, 30초 만에 방향 잡는 법', '고3 현실 기록', 8, 69000, 6400, 'teen', 51, 1],
+  ['체육대회 계주 역전 순간', '우리 학교 방송부', 8, 164000, 15600, 'teen', 49, 0],
+  ['시험 끝난 날 노래방 브이로그', '고딩일기', 6, 42000, 6100, 'teen', 540, 0],
+  ['고1 겨울방학 하루 공부 루틴', '서윤의 공부기록', 19, 31000, 9800, 'teen', 615, 1],
+  ['중학생 필통 소개', '중딩 지호', 4, 18000, 7400, 'teen', 44, 0],
+  ['기말고사 전날 밤샘 공부 브이로그', '채원 스터디', 40, 620000, 15000, 'teen', 820, 1],
+  ['수능 끝난 고3 교실', '고3 현실 기록', 70, 1500000, 52000, 'teen', 56, 0],
+  ['내신 대비 문제집 고르는 기준', '국어 읽는 시간', 60, 91000, 11800, 'teen', 590, 1],
+  ['졸업사진 찍는 날', '2학년 7반', 130, 280000, 21000, 'teen', 39, 0],
+  ['초등학생 겨울방학 숙제 하루 만에 끝내기', '방과후 하준', 10, 210000, 11000, 'kid', 504, 1],
+  ['슬라임 100개 섞어 보기', '말랑말랑 연구소', 30, 870000, 60000, 'kid', 59, 0],
+  ['종강한 대학생의 방 청소 브이로그', '자취생 예린', 12, 96000, 5200, 'univ', 733, 0],
+  ['새내기 수강신청 망한 썰', '캠퍼스 라디오', 50, 143000, 9000, 'univ', 48, 0],
+  ['신입사원 첫 연말정산 후기', '퇴근길 기록', 15, 188000, 8800, 'worker', 566, 0],
+  ['퇴근 후 2시간 영어 공부 루틴', '퇴근길 기록', 28, 64000, 12000, 'worker', 412, 1],
+  ['겨울 캠핑 장비 추천', '주말엔 산으로', 9, 330000, 25000, 'none', 954, 0],
+  ['오늘 저녁 메뉴 추천: 10분 찌개', '한 그릇 식탁', 21, 120000, 41000, 'none', 57, 0],
+];
+function searchSample(cond) {
+  const now = Date.now();
+  const kws = cond.keyword ? cond.keyword.toLowerCase().split('|').map(k => k.trim()).filter(Boolean) : [];
+  const all = SAMPLES.map(([title, channelTitle, h, views, baseline, target, dur, edu], i) => ({
+    id: 'sample' + i, sample: true, hue: (i * 47) % 360, title, channelTitle, channelId: 'sample-' + channelTitle,
+    at: new Date(now - h * 3600e3), views, baseline, ratio: views / baseline, dur, sampleTarget: target, sampleEdu: !!edu,
+  }));
+  const cands = all.filter(v => (now - v.at) / 3600e3 <= cond.hours && v.views >= cond.minViews && lengthOk(v, cond.length)
+    && (!kws.length || kws.some(k => v.title.toLowerCase().includes(k))));
+  const T = TARGETS[cond.target];
+  cands.forEach(v => {
+    v.kwWhere = keywordWhere(v, cond.keyword);
+    v.eduOk = !cond.edu || v.sampleEdu;
+    v.targetOk = cond.target === 'all' || v.sampleTarget === cond.target;
+    v.why = [cond.edu ? (v.eduOk ? '교육 콘텐츠 (예시)' : '교육 콘텐츠가 아님 (예시)') : '',
+             cond.target === 'all' ? '' : v.targetOk ? T.label + ' 타겟 (예시)' : T.label + ' 타겟이 아님 (예시)'].filter(Boolean).join(' · ');
+  });
+  return { sample: true, rows: cands, counts: { cands: cands.length, nobase: 0 } };
+}
+
+/* ---------- 유튜브 API ---------- */
+const API = 'https://www.googleapis.com/youtube/v3/';
+function ptDay() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }); }
+function quotaUsed() { const q = store.get('quota', null); return q && q.day === ptDay() ? q.used : 0; }
+function addQuota(n) { store.set('quota', { day: ptDay(), used: quotaUsed() + n }); }
+
+async function yt(endpoint, params, cost, key = apiKey) {
+  const url = new URL(API + endpoint);
+  for (const [k, v] of Object.entries(params)) if (v != null) url.searchParams.set(k, v);
+  url.searchParams.set('key', key);
+  let res;
+  try { res = await fetch(url); }
+  catch { throw new Error('유튜브에 연결하지 못했습니다. 인터넷 연결을 확인하거나, 이 페이지를 일반 브라우저 창에서 열어 주세요.'); }
+  addQuota(cost);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = body.error || {};
+    const reason = (err.errors && err.errors[0] && err.errors[0].reason) || err.status || '';
+    const e = new Error(explainError(res.status, reason, err.message));
+    e.reason = reason; e.status = res.status;
+    throw e;
+  }
+  return body;
+}
+function explainError(status, reason, message) {
+  if (/quota|dailyLimit|rateLimit/i.test(reason)) return '오늘 무료 한도를 다 썼습니다. 한도는 한국 시간 오후 4~5시에 다시 채워집니다.';
+  if (/keyInvalid|API_KEY_INVALID|badRequest/i.test(reason) && /API key/i.test(message || '')) return 'API 키가 올바르지 않습니다. 설정에서 키를 다시 붙여 넣어 주세요.';
+  if (/accessNotConfigured|SERVICE_DISABLED/i.test(reason) || /has not been used|is disabled/i.test(message || '')) return '이 키의 프로젝트에서 YouTube Data API v3가 꺼져 있습니다. Google Cloud 콘솔의 라이브러리에서 사용으로 바꿔 주세요.';
+  if (/API_KEY_HTTP_REFERRER_BLOCKED|ipRefererBlocked|forbidden/i.test(reason) && /referer|referrer/i.test(message || '')) return '키에 웹사이트 제한이 걸려 있어 이 페이지에서 쓸 수 없습니다. 키 설정에서 애플리케이션 제한을 없음으로 바꿔 주세요.';
+  return '유튜브 API 오류 (' + status + '): ' + (message || reason || '알 수 없는 오류');
+}
+async function pool(jobs, size) {
+  let i = 0;
+  const worker = async () => { while (i < jobs.length) { const j = jobs[i++]; await j(); } };
+  await Promise.all(Array.from({ length: Math.min(size, jobs.length) }, worker));
+}
+async function fetchVideos(ids) {
+  const out = new Map(), jobs = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const chunk = ids.slice(i, i + 50);
+    jobs.push(async () => {
+      const r = await yt('videos', { part: 'snippet,statistics,contentDetails', id: chunk.join(','), maxResults: 50 }, 1);
+      for (const it of r.items || []) {
+        const s = it.snippet || {}, th = s.thumbnails || {};
+        out.set(it.id, {
+          id: it.id, title: s.title || '', desc: s.description || '', tags: s.tags || [], categoryId: s.categoryId || '', channelId: s.channelId, channelTitle: s.channelTitle || '',
+          at: new Date(s.publishedAt), live: s.liveBroadcastContent || 'none',
+          views: it.statistics && it.statistics.viewCount != null ? +it.statistics.viewCount : null,
+          dur: parseDur(it.contentDetails && it.contentDetails.duration),
+          thumb: (th.medium || th.high || th.default || {}).url || '',
+        });
+      }
+    });
+  }
+  await pool(jobs, 6);
+  return out;
+}
+
+let live = null;   // 마지막 실제 검색의 상태. 더 넓게 찾기가 이어서 쓴다.
+
+function searchLive(cond, status) {
+  live = {
+    cond, since: new Date(Date.now() - cond.hours * 3600e3),
+    uploads: new Map(),    // 채널 ID → 최근 업로드 목록 (요청 중복 방지)
+    priorIds: new Map(),   // 채널 ID → 기간 이전 영상 ID
+    prior: new Map(),      // 영상 ID → 기간 이전 영상 정보
+    chInfo: new Map(),     // 채널 ID → 채널 소개
+    candIds: new Set(), rows: [], counts: { cands: 0, nobase: 0 },
+    plan: searchPlan(cond), round: 0,
+  };
+  live.tokens = live.plan.map(() => '');   // '' 첫 페이지, null 더 없음
+  return expandLive(status);
+}
+
+// 무엇을 검색할지: 검색어가 있으면 그 말로, 없으면 타겟별 기본 검색어로.
+// 교육만 볼 때는 유튜브 교육 카테고리(27) 안에서 찾는다. 검색어가 있으면 카테고리 밖도 한 번 더 훑고 뒤에서 걸러낸다.
+function searchPlan(cond) {
+  if (cond.keyword) return cond.edu ? [{ q: cond.keyword, cat: '27' }, { q: cond.keyword }] : [{ q: cond.keyword }];
+  return TARGETS[cond.target].queries.map(q => ({ q, cat: cond.edu ? '27' : null }));
+}
+
+// 한 번 부를 때마다 검색어별 다음 페이지를 훑어 새 후보만 계산해 live.rows에 더한다.
+async function expandLive(status) {
+  const S = live, cond = S.cond, since = S.since, T = TARGETS[cond.target];
+  const savedIds = new Set(saved.map(c => c.id));
+  const loadUploads = chId => {
+    if (!S.uploads.has(chId)) S.uploads.set(chId, yt('playlistItems', { part: 'contentDetails', playlistId: 'UU' + chId.slice(2), maxResults: 50 }, 1)
+      .then(r => (r.items || []).map(i => ({ id: i.contentDetails.videoId, at: new Date(i.contentDetails.videoPublishedAt) })).filter(v => v.id && !isNaN(v.at)))
+      .catch(e => { if (e.status === 404) return []; throw e; }));
+    return S.uploads.get(chId);
+  };
+
+  // 1) 후보: 키워드 검색(조회수 순) + 첫 회에는 저장한 채널의 새 영상
+  status(S.round ? '후보를 더 찾는 중' : '후보 영상을 찾는 중');
+  const fresh = new Set();
+  const take = id => { if (id && !S.candIds.has(id)) fresh.add(id); };
+  const jobs = [];
+  S.plan.forEach(({ q, cat }, i) => {
+    if (S.tokens[i] === null) return;
+    jobs.push(async () => {
+      const r = await yt('search', { part: 'id', type: 'video', order: 'viewCount', publishedAfter: since.toISOString(), regionCode: 'KR', relevanceLanguage: 'ko', maxResults: 50, q, videoCategoryId: cat || null, pageToken: S.tokens[i] || null }, 100);
+      S.tokens[i] = r.nextPageToken || null;
+      for (const it of r.items || []) take(it.id && it.id.videoId);
+    });
+  });
+  if (!S.round) {
+    if (cond.target === 'all' && !cond.edu && !cond.keyword) jobs.push(async () => {
+      const r = await yt('videos', { part: 'id', chart: 'mostPopular', regionCode: 'KR', maxResults: 50 }, 1);
+      for (const it of r.items || []) take(it.id);
+    });
+    for (const ch of saved) jobs.push(async () => {
+      for (const v of await loadUploads(ch.id)) if (v.at >= since) take(v.id);
+    });
+  }
+  await pool(jobs, 6);
+  S.round++;
+  fresh.forEach(id => S.candIds.add(id));
+
+  const vids = await fetchVideos([...fresh]);
+  const cands = [...vids.values()]
+    .filter(v => v.at >= since && v.live === 'none' && v.views != null && v.views >= cond.minViews && v.channelId && lengthOk(v, cond.length))
+    .sort((a, b) => b.views - a.views);
+  S.counts.cands += cands.length;
+
+  // 2) 채널별 평소 조회수 (이미 계산한 채널은 다시 부르지 않는다)
+  const chans = new Set(), kept = [];
+  for (const v of cands) {
+    const known = S.priorIds.has(v.channelId) || chans.has(v.channelId);
+    if (!known && chans.size >= MAX_CHANNELS && !savedIds.has(v.channelId)) continue;
+    if (!S.priorIds.has(v.channelId)) chans.add(v.channelId);
+    kept.push(v);
+  }
+  let done = 0;
+  await pool([...chans].map(chId => async () => {
+    const list = await loadUploads(chId);
+    S.priorIds.set(chId, list.filter(x => x.at < since).slice(0, 30).map(x => x.id));
+    status('채널의 평소 조회수를 계산하는 중 (' + (++done) + '/' + chans.size + ')');
+  }), 8);
+  for (const [id, v] of await fetchVideos([...chans].flatMap(c => S.priorIds.get(c)))) S.prior.set(id, v);
+
+  const added = [];
+  for (const v of kept) {
+    const all = (S.priorIds.get(v.channelId) || []).map(id => S.prior.get(id)).filter(p => p && p.views != null);
+    const same = all.filter(p => isShort(p) === isShort(v));
+    const base = (same.length >= 5 ? same : all).slice(0, 20);
+    if (base.length < 5) { S.counts.nobase++; continue; }
+    v.baseline = Math.max(median(base.map(p => p.views)), 1);
+    v.ratio = v.views / v.baseline;
+    v.baseNote = '최근 ' + (same.length >= 5 ? (isShort(v) ? '3분 이하 ' : '3분 초과 ') : '') + '영상 ' + base.length + '개 중간값';
+    v.priorTitles = all.map(p => p.title);
+    v.kwWhere = keywordWhere(v, cond.keyword);
+    S.rows.push(v); added.push(v);
+  }
+
+  // 3) 교육·타겟 판별 (배수 조건을 넘긴 영상만)
+  const pass = added.filter(v => v.ratio >= cond.ratio);
+  if (cond.edu || cond.target !== 'all') {
+    status('교육 콘텐츠와 타겟을 확인하는 중');
+    const need = [...new Set(pass.filter(v => !savedIds.has(v.channelId) && !S.chInfo.has(v.channelId)).map(v => v.channelId))];
+    const cj = [];
+    for (let i = 0; i < need.length; i += 50) {
+      const chunk = need.slice(i, i + 50);
+      cj.push(async () => {
+        const r = await yt('channels', { part: 'snippet', id: chunk.join(','), maxResults: 50 }, 1);
+        for (const it of r.items || []) S.chInfo.set(it.id, it.snippet || {});
+      });
+    }
+    await pool(cj, 4);
+  }
+  for (const v of pass) {
+    const isSaved = savedIds.has(v.channelId), ch = S.chInfo.get(v.channelId);
+    const e = cond.edu ? judgeEdu(v, ch, v.priorTitles, isSaved) : { ok: true, why: '' };
+    const t = cond.target === 'all' ? { ok: true, why: '' } : judgeTarget(T, ch, v.priorTitles, isSaved);
+    v.eduOk = e.ok; v.targetOk = t.ok;
+    v.why = isSaved ? '저장한 채널' : [e.why, t.why].filter(Boolean).join(' · ');
+  }
+  const left = S.tokens.filter(t => t !== null).length;
+  return { sample: false, rows: S.rows, counts: S.counts, more: left > 0, moreCost: left * 100 + 100 };
+}
+
+const hasWord = (words, s) => { const l = (s || '').toLowerCase(); return words.some(w => l.includes(w)); };
+function judgeEdu(v, ch, titles, isSaved) {
+  if (isSaved) return { ok: true, why: '저장한 채널' };
+  if (String(v.categoryId) === '27') return { ok: true, why: '유튜브 교육 카테고리' };
+  const hits = titles.filter(t => hasWord(EDU_WORDS, t)).length, n = titles.length;
+  const meta = hasWord(EDU_WORDS, ((ch && ch.title) || '') + ' ' + ((ch && ch.description) || ''));
+  const ok = hits >= Math.max(3, Math.ceil(n * 0.3)) || (meta && hits >= Math.max(2, Math.ceil(n * 0.15)));
+  const count = '최근 영상 ' + n + '개 중 ' + hits + '개가 공부·입시 주제';
+  return { ok, why: ok ? count : '교육 콘텐츠로 보이지 않음 (카테고리 ' + (CATEGORY[v.categoryId] || '기타') + ', ' + count + ')' };
+}
+function judgeTarget(T, ch, titles, isSaved) {
+  if (isSaved) return { ok: true, why: '저장한 채널' };
+  const hits = titles.filter(t => hasWord(T.words, t)).length;
+  const meta = hasWord(T.words, ((ch && ch.title) || '') + ' ' + ((ch && ch.description) || ''));
+  const ok = hits >= Math.max(3, Math.ceil(titles.length * 0.15)) || (meta && hits >= 1);
+  return { ok, why: (ok ? '' : T.label + ' 타겟으로 보이지 않음: ') + '최근 영상 ' + titles.length + '개 중 ' + hits + '개가 ' + T.label + ' 주제' };
+}
+
+/* ---------- 화면 ---------- */
+function el(tag, props, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (v != null && v !== false) n.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids) if (k != null) n.append(k);
+  return n;
+}
+const linkOf = v => 'https://www.youtube.com/watch?v=' + v.id;
+
+function buildRow(v, rank, isSaved) {
+  const thumb = v.sample
+    ? el('div', { class: 'thumb fake', style: '--h:' + v.hue, text: '예시' })
+    : el('a', { href: linkOf(v), target: '_blank', rel: 'noopener' }, el('img', { class: 'thumb', src: v.thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }));
+  const title = el('div', { class: 'title' }, v.sample ? el('span', { class: 'tag', text: '예시' }) : null,
+    v.sample ? v.title : el('a', { href: linkOf(v), target: '_blank', rel: 'noopener', text: v.title }));
+  const meta = el('div', { class: 'meta', text: v.channelTitle + ' · ' + fmtAgo(v.at) + ' 업로드' + (isShort(v) ? ' · 3분 이하' : '') });
+  const acts = el('td', { class: 'acts' });
+  if (v.sample) acts.append(el('span', { class: 'why', text: '예시라 링크 없음' }));
+  else acts.append(
+    el('a', { class: 'btn small', href: linkOf(v), target: '_blank', rel: 'noopener', text: '열기' }), ' ',
+    el('button', { class: 'btn small', type: 'button', text: '링크 복사', onclick: e => copyText(linkOf(v), e.currentTarget) }),
+    el('br'),
+    isSaved ? el('span', { class: 'why', text: '저장한 채널' })
+            : el('button', { class: 'btn small', type: 'button', text: '채널 저장', onclick: () => saveChannelOf(v) }));
+  return el('tr', {},
+    el('td', { class: 'rank', text: rank }),
+    el('td', { class: 'thumbcell' }, thumb),
+    el('td', {}, title, meta,
+      v.kwWhere ? el('div', { class: 'why' }, '검색어 위치: ', el('b', { text: KW_LABEL[v.kwWhere] })) : null,
+      v.why ? el('div', { class: 'why', text: v.why }) : null),
+    el('td', { class: 'ratio' }, el('span', { class: 'x', text: fmtRatio(v.ratio) })),
+    el('td', { class: 'views' }, fmtViews(v.views), el('small', { text: '평소 ' + fmtViews(v.baseline), title: v.baseNote || '' })),
+    acts);
+}
+// 채널을 저장하면 그 채널 영상은 타겟으로 인정하고 표를 다시 그린다 (API 호출 없음).
+function saveChannelOf(v) {
+  addChannel({ id: v.channelId, title: v.channelTitle });
+  if (!lastOut) return;
+  for (const r of lastOut.rows) if (r.channelId === v.channelId && r.targetOk != null) { r.targetOk = r.eduOk = true; r.why = '저장한 채널'; }
+  render(lastOut, lastCond);
+}
+
+function render(out, cond) {
+  lastOut = out; lastCond = cond;
+  const T = TARGETS[cond.target];
+  const byRatio = (a, b) => b.ratio - a.ratio;
+  const ratioPass = out.rows.filter(v => v.ratio >= cond.ratio);
+  const titleOnly = cond.titleOnly && !!cond.keyword;
+  const kwPass = titleOnly ? ratioPass.filter(v => v.kwWhere === 'title') : ratioPass;
+  const eduPass = kwPass.filter(v => v.eduOk);
+  const targetPass = eduPass.filter(v => v.targetOk).sort(byRatio);
+  const excluded = ratioPass.filter(v => !targetPass.includes(v)).sort(byRatio);
+  const shown = targetPass.slice(0, cond.limit);
+  lastShown = shown;
+  const savedIds = new Set(saved.map(c => c.id));
+
+  $('sample-note').hidden = !out.sample;
+  const f = $('funnel'); f.replaceChildren();
+  const parts = [
+    ['최근 ' + fmtPeriod(cond.hours) + (cond.keyword ? ' "' + cond.keyword + '"' : '') + ' 후보', out.counts.cands],
+    ['평소의 ' + cond.ratio + '배 이상', ratioPass.length],
+  ];
+  if (titleOnly) parts.push(['제목에 검색어', kwPass.length]);
+  if (cond.edu) parts.push(['교육 콘텐츠', eduPass.length]);
+  if (cond.target !== 'all') parts.push([T.label + ' 타겟', targetPass.length]);
+  parts.forEach(([label, n], i) => {
+    if (i) f.append('→');
+    f.append(el('span', {}, label + ' ', el('b', { text: n + '개' })));
+  });
+  if (targetPass.length > shown.length) f.append('→', el('span', {}, '상위 ', el('b', { text: shown.length + '개' }), ' 표시'));
+  if (out.counts.nobase) f.append(el('span', { text: '(비교할 이전 영상이 부족해 뺀 영상 ' + out.counts.nobase + '개)' }));
+  if (shown.length) f.append(el('span', { class: 'spacer' }), el('button', { class: 'btn small', type: 'button', text: '표 복사', onclick: copyTable }));
+
+  const tb = $('rows'); tb.replaceChildren();
+  $('list').hidden = !shown.length;
+  const empty = $('empty'); empty.hidden = !!shown.length;
+  if (!shown.length) empty.textContent = out.counts.cands === 0
+    ? '이 기간에 올라온 후보 영상을 찾지 못했습니다. 기간을 늘리거나 조회수 조건을 낮춰 보세요.'
+    : ratioPass.length === 0
+      ? '평소의 ' + cond.ratio + '배를 넘긴 영상이 없습니다. 배수를 낮추거나 기간을 늘려 보세요.'
+      : '나머지 조건까지 통과한 영상이 없습니다. 아래 조건에서 빠진 영상 ' + excluded.length + '개를 확인해 보세요.';
+  shown.forEach((v, i) => tb.append(buildRow(v, i + 1, savedIds.has(v.channelId))));
+
+  // 더 넓게 찾기: 실제 검색이고 훑을 후보가 남았을 때만
+  const few = shown.length < cond.limit;
+  $('more').hidden = out.sample || !(out.more || few);
+  $('more-btn').hidden = !out.more;
+  $('more-text').textContent = !out.more
+    ? '검색어로 찾을 수 있는 후보는 다 훑었습니다. 더 보려면 기간을 늘리거나 배수를 낮춰 보세요.'
+    : (few ? '조건에 맞는 영상이 ' + shown.length + '개입니다. 후보를 더 훑어볼 수 있습니다.' : '후보를 더 훑으면 순위가 바뀔 수 있습니다.')
+      + ' 한 번 누르면 무료 한도를 약 ' + (out.moreCost || 400) + ' 씁니다.';
+
+  // 타겟에서 빠진 영상
+  const ex = $('excluded'); ex.hidden = !excluded.length;
+  $('excluded-sum').textContent = '조건에서 빠진 영상 ' + excluded.length + '개 보기';
+  const eb = $('excluded-rows'); eb.replaceChildren();
+  excluded.forEach(v => eb.append(buildRow(v, '–', false)));
+}
+
+function tableRows() {
+  return lastShown.map((v, i) => ({
+    '순위': String(i + 1), '제목': v.title, '채널': v.channelTitle, '평소 대비': fmtRatio(v.ratio),
+    '조회수': String(v.views), '채널 평소 조회수': String(Math.round(v.baseline)),
+    '업로드': v.at.toLocaleString('ko-KR'), '링크': v.sample ? '(예시)' : linkOf(v),
+    '썸네일': v.sample ? '' : v.thumb,
+    ...(v.kwWhere ? { '검색어 위치': KW_LABEL[v.kwWhere] } : {}),
+  }));
+}
+function copyTable(e) {
+  const rows = tableRows(); if (!rows.length) return;
+  const cols = Object.keys(rows[0]);
+  const clean = s => String(s).replace(/[\t\n\r]+/g, ' ');
+  copyText([cols.join('\t'), ...rows.map(r => cols.map(c => clean(r[c])).join('\t'))].join('\n'), e.currentTarget);
+}
+async function copyText(text, btn) {
+  const old = btn.textContent;
+  try { await navigator.clipboard.writeText(text); btn.textContent = '복사됨'; }
+  catch { btn.textContent = '복사 실패'; }
+  setTimeout(() => { btn.textContent = old; }, 1400);
+}
+addEventListener('claude:export', e => e.detail.setRows('#list', tableRows()));
+
+function checkStale() { $('stale').hidden = running || !lastCond || JSON.stringify(readCond()) === JSON.stringify(lastCond); }
+function showError(e) { const b = $('error'); b.textContent = e.message || String(e); b.hidden = false; }
+let running = false;
+async function run() {
+  if (running) return;
+  running = true;
+  const cond = readCond();
+  store.set('cond', cond); store.set('q', $('q').value);
+  $('error').hidden = true; $('stale').hidden = true; $('go').disabled = true; $('go').textContent = '찾는 중';
+  try {
+    const out = apiKey ? await searchLive(cond, t => { $('funnel').textContent = t + '…'; }) : searchSample(cond);
+    render(out, cond);
+  } catch (e) {
+    $('funnel').textContent = '';
+    showError(e);
+  } finally {
+    running = false; $('go').disabled = false; $('go').textContent = '찾기'; drawQuota();
+  }
+}
+
+async function runMore() {
+  if (running || !live || !lastOut || lastOut.sample) return;
+  running = true;
+  $('error').hidden = true; $('more-btn').disabled = true; $('go').disabled = true;
+  try {
+    render(await expandLive(t => { $('more-text').textContent = t + '…'; }), live.cond);
+  } catch (e) {
+    showError(e); render(lastOut, lastCond);
+  } finally {
+    running = false; $('more-btn').disabled = false; $('go').disabled = false; drawQuota();
+  }
+}
+
+/* ---------- 설정: 키와 채널 ---------- */
+function drawQuota() {
+  $('quota-line').textContent = '오늘 사용량 약 ' + quotaUsed().toLocaleString('ko-KR') + ' / 10,000 (무료 한도, 검색 한 번에 약 300~600)';
+}
+function setMsg(id, text, kind) { const m = $(id); m.textContent = text; m.className = 'msg ' + (kind || ''); }
+async function saveKey() {
+  const k = $('api-key').value.trim();
+  if (!k) { setMsg('key-msg', '키를 붙여 넣어 주세요.', 'bad'); return; }
+  setMsg('key-msg', '확인하는 중…');
+  try {
+    await yt('videos', { part: 'id', chart: 'mostPopular', regionCode: 'KR', maxResults: 1 }, 1, k);
+    apiKey = k; store.set('key', k);
+    setMsg('key-msg', '확인됐습니다. 이제 실제 유튜브 결과가 나옵니다.', 'ok');
+    drawQuota(); run();
+  } catch (e) { setMsg('key-msg', e.message, 'bad'); }
+}
+function clearKey() {
+  apiKey = ''; store.del('key'); $('api-key').value = '';
+  setMsg('key-msg', '키를 지웠습니다. 예시 데이터로 돌아갑니다.', 'ok'); run();
+}
+function drawChannels() {
+  const ul = $('ch-list'); ul.replaceChildren();
+  if (!saved.length) { ul.append(el('li', { style: 'border-style:dashed;color:var(--muted)', text: '아직 저장한 채널이 없습니다.' })); return; }
+  for (const c of saved) ul.append(el('li', {}, el('span', { text: c.title || c.id }),
+    el('button', { class: 'btn small', type: 'button', text: '삭제', onclick: () => { saved = saved.filter(x => x.id !== c.id); store.set('channels', saved); drawChannels(); } })));
+}
+function addChannel(c) {
+  if (saved.some(x => x.id === c.id)) return false;
+  saved.push(c); store.set('channels', saved); drawChannels(); return true;
+}
+async function addChannelFromInput() {
+  let raw = $('ch-input').value.trim();
+  if (!raw) return;
+  if (!apiKey) { setMsg('ch-msg', '채널을 찾으려면 먼저 API 키를 저장해 주세요.', 'bad'); return; }
+  try { raw = decodeURIComponent(raw); } catch {}
+  const idm = raw.match(/UC[\w-]{22}/), hm = raw.match(/@([^\s/?#]+)/);
+  if (!idm && !hm) { setMsg('ch-msg', '채널 주소(youtube.com/@이름), @핸들, UC로 시작하는 채널 ID 중 하나를 넣어 주세요.', 'bad'); return; }
+  setMsg('ch-msg', '채널을 찾는 중…');
+  try {
+    const r = await yt('channels', idm ? { part: 'snippet', id: idm[0] } : { part: 'snippet', forHandle: '@' + hm[1] }, 1);
+    const it = (r.items || [])[0];
+    if (!it) { setMsg('ch-msg', '채널을 찾지 못했습니다. 주소를 다시 확인해 주세요.', 'bad'); return; }
+    const title = (it.snippet && it.snippet.title) || it.id;
+    setMsg('ch-msg', addChannel({ id: it.id, title }) ? title + ' 채널을 저장했습니다.' : '이미 저장한 채널입니다.', 'ok');
+    $('ch-input').value = '';
+  } catch (e) { setMsg('ch-msg', e.message, 'bad'); }
+  drawQuota();
+}
+function openSettings() {
+  $('api-key').value = apiKey; setMsg('key-msg', ''); setMsg('ch-msg', '');
+  drawQuota(); drawChannels();
+  const d = $('settings'); if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+}
+
+/* ---------- 탭 ---------- */
+function route() {
+  const insta = location.hash === '#instagram';
+  $('view-youtube').hidden = insta; $('view-instagram').hidden = !insta;
+  $('view-youtube').style.display = insta ? 'none' : 'flex';
+  $('tab-youtube').toggleAttribute('aria-current', !insta); if (!insta) $('tab-youtube').setAttribute('aria-current', 'page');
+  $('tab-instagram').toggleAttribute('aria-current', insta); if (insta) $('tab-instagram').setAttribute('aria-current', 'page');
+}
+
+/* ---------- 시작 ---------- */
+$('q').addEventListener('input', () => { applySentence($('q').value); checkStale(); });
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('ask').requestSubmit(); } });
+$('ask').addEventListener('submit', e => { e.preventDefault(); run(); });
+document.querySelectorAll('[data-ex]').forEach(b => b.addEventListener('click', () => { $('q').value = b.dataset.ex; applySentence(b.dataset.ex); run(); }));
+document.querySelectorAll('.cond input, .cond select').forEach(c => { c.addEventListener('change', () => { c.closest('.cond').classList.remove('flash'); }); c.addEventListener('input', checkStale); });
+$('c-kwpos').addEventListener('change', () => {
+  if (!lastOut || !lastCond || running) return;
+  const now = readCond();
+  if (JSON.stringify({ ...now, titleOnly: 0 }) !== JSON.stringify({ ...lastCond, titleOnly: 0 })) return;
+  lastCond.titleOnly = now.titleOnly; store.set('cond', lastCond);
+  render(lastOut, lastCond); checkStale();
+});
+$('more-btn').addEventListener('click', runMore);
+$('open-settings').addEventListener('click', openSettings);
+$('note-settings').addEventListener('click', openSettings);
+$('close-settings').addEventListener('click', () => $('settings').close());
+$('save-key').addEventListener('click', saveKey);
+$('clear-key').addEventListener('click', clearKey);
+$('ch-add').addEventListener('click', addChannelFromInput);
+$('ch-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addChannelFromInput(); } });
+addEventListener('hashchange', route);
+
+route();
+const q0 = store.get('q', ''), c0 = store.get('cond', null);
+if (c0) writeCond(c0);
+if (q0) $('q').value = q0;
+run();
+</script>
+</body>
+</html>
